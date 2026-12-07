@@ -1,12 +1,15 @@
-name: Facebook Interesting Fact Downloader
+name: Interesting Fact Downloader
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   run-automation:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout Source Repository
         uses: actions/checkout@v4
@@ -20,42 +23,47 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install playwright requests
-          playwright install chromium
+          playwright install --with-deps chromium
 
       - name: Run Scraper Script
         env:
-          TELEGRAM_FAILD_TOKEN: ${{ secrets.TELEGRAM_FAILD_TOKEN }}
+          UNIVERSAL_TOKEN: ${{ secrets.UNIVERSAL_TOKEN }}
           TELEGRAM_FAILD_ID: ${{ secrets.TELEGRAM_FAILD_ID }}
         run: |
           cd "Facebook Intresting Fact"
           python scraper.py
 
-      - name: Commit Updated track.json to Current Repo
+      - name: Commit Updated history.json to Current Repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add "Facebook Intresting Fact/track.json"
-          git commit -m "Auto-update track.json [skip ci]" || echo "No changes to commit"
+          git add "Facebook Intresting Fact/history.json"
+          git commit -m "Auto-update history.json [skip ci]" || echo "No changes to commit"
           git push
 
       - name: Upload Video to Postza Repository
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
-          # Target repo clone karna
+          # Check if any MP4 video was downloaded
+          if ! ls "Facebook Intresting Fact"/*.mp4 1> /dev/null 2>&1; then
+            echo "No new video found to upload."
+            exit 0
+          fi
+
+          # Clone target repository
           git clone https://x-access-token:${GH_TOKEN}@github.com/Automation8248/Postza.git target_repo
-          
-          # Target repo me folder create karna agar nahi hai toh
+
+          # Create target folder if it does not exist
           mkdir -p "target_repo/Facebook Intresting Fact/Videos"
-          
-          # Video ko naye naam (timestamp) ke sath target folder me copy karna
-          TIMESTAMP=$(date +%s)
-          cp "Facebook Intresting Fact/video_to_upload.mp4" "target_repo/Facebook Intresting Fact/Videos/video_$TIMESTAMP.mp4"
-          
-          # Target repo me changes push karna
+
+          # Copy downloaded date-time named MP4 video(s) to target folder
+          cp "Facebook Intresting Fact"/*.mp4 "target_repo/Facebook Intresting Fact/Videos/"
+
+          # Push changes to target repository
           cd target_repo
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add "Facebook Intresting Fact/Videos/video_$TIMESTAMP.mp4"
-          git commit -m "Upload new video via Automation"
+          git add "Facebook Intresting Fact/Videos/"*.mp4
+          git commit -m "Upload new video via Automation" || echo "No new video to commit"
           git push origin main
